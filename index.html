@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>点々と。 - 旅程・乗り継ぎタイムライン管理／乗車記共有ツール</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- html2canvas (スクリーンショット画像生成用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- 外部JavaScriptファイル -->
+    <script src="app.js"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 外部スタイルシート -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダーナビゲーション -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-4xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+            <!-- ブランドロゴ -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 flex items-center justify-center text-white shadow-sm">
+                    <i class="fa-solid fa-route text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg tracking-tight leading-tight flex items-center gap-2">
+                        点々と。
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">地点と移動手段を繋ぐ乗り継ぎタイムライン</p>
+                </div>
+            </div>
+
+            <!-- ツールバー -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="confirmNewTrip()" class="px-2.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition flex items-center gap-1.5" title="新規作成（クリア）">
+                    <i class="fa-solid fa-file-circle-plus text-slate-400"></i>
+                    <span class="hidden sm:inline">新規</span>
+                </button>
+
+                <label class="px-2.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition flex items-center gap-1.5 cursor-pointer" title="JSONまたはCSVを読み込む">
+                    <i class="fa-solid fa-folder-open text-amber-400"></i>
+                    <span>読込</span>
+                    <input type="file" id="import-file-input" accept=".json,.csv,text/csv,application/json" class="hidden" onchange="handleFileImport(event)">
+                </label>
+
+                <button type="button" onclick="exportJSON()" class="px-2.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition flex items-center gap-1.5" title="JSON形式で保存・共有">
+                    <i class="fa-solid fa-file-code text-sky-400"></i>
+                    <span>JSON出力</span>
+                </button>
+
+                <button type="button" onclick="exportCSV()" class="px-2.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition flex items-center gap-1.5" title="CSV形式で保存・共有">
+                    <i class="fa-solid fa-file-csv text-emerald-400"></i>
+                    <span>CSV出力</span>
+                </button>
+
+                <button type="button" onclick="captureScreenshot()" class="px-3 py-1.5 text-xs bg-teal-600 hover:bg-teal-500 text-white font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5" title="旅程全体を画像（スクリーンショット）化">
+                    <i class="fa-solid fa-camera"></i>
+                    <span>スクショ保存</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-6">
+        <!-- スクリーンショット対象エリア -->
+        <div id="capture-area" class="bg-slate-100 rounded-2xl p-1 sm:p-2">
+            <!-- 旅程ヘッダーカード（タイトル・日程・概要） -->
+            <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 mb-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                    <div class="flex-1">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-teal-600 mb-1 hide-in-shot">旅程タイトル</label>
+                        <input type="text" id="trip-title" placeholder="例：大阪・食い倒れ旅"
+                            class="w-full text-xl sm:text-2xl font-bold text-slate-800 placeholder-slate-300 border-b border-transparent focus:border-teal-500 focus:outline-none pb-1 transition"
+                            oninput="updateTripMeta()">
+                    </div>
+                    <div class="sm:w-44">
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1 hide-in-shot">出発日・日程</label>
+                        <div class="flex items-center gap-1.5 text-sm text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                            <i class="fa-regular fa-calendar text-teal-600"></i>
+                            <input type="date" id="trip-date" class="bg-transparent focus:outline-none w-full text-slate-700 font-medium" onchange="updateTripMeta()">
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <input type="text" id="trip-note" placeholder="旅のメモ・目的・同行者など（任意）"
+                        class="w-full text-xs sm:text-sm text-slate-600 placeholder-slate-400 bg-slate-50/70 px-3 py-2 rounded-xl border border-slate-200/70 focus:border-teal-500 focus:bg-white focus:outline-none transition"
+                        oninput="updateTripMeta()">
+                </div>
+
+                <!-- サマリーバー -->
+                <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                    <div class="flex items-center gap-4">
+                        <span><i class="fa-solid fa-location-dot text-teal-600 mr-1"></i>地点数: <strong id="summary-nodes" class="text-slate-700">0</strong></span>
+                        <span><i class="fa-solid fa-train-subway text-sky-600 mr-1"></i>移動区間: <strong id="summary-legs" class="text-slate-700">0</strong></span>
+                    </div>
+                    <div>
+                        <span>交通費合計: <strong id="summary-cost" class="text-slate-800 text-sm">¥0</strong></span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 先頭への行程追加ボタン -->
+            <div class="flex justify-center mb-3 hide-in-shot">
+                <button type="button" onclick="prependLeg()" class="group inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white hover:bg-teal-50 text-slate-600 hover:text-teal-700 text-xs font-semibold border border-dashed border-slate-300 hover:border-teal-400 shadow-2xs transition">
+                    <i class="fa-solid fa-plus text-teal-500 group-hover:scale-110 transition-transform"></i>
+                    <span>先頭に前の行程を追加</span>
+                </button>
+            </div>
+
+            <!-- タイムライン本体 -->
+            <div id="timeline-container" class="relative">
+                <!-- JSでノードと移動区間を描画 -->
+            </div>
+        </div>
+
+        <!-- 末尾への行程追加ボタン -->
+        <div class="flex justify-center mt-4">
+            <button type="button" onclick="appendLeg()" class="group inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition">
+                <i class="fa-solid fa-plus group-hover:rotate-90 transition-transform"></i>
+                <span>次の目的地・移動を追加</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- モーダル1: 地点（ノード）編集モーダル -->
+    <!-- ========================================================= -->
+    <div id="node-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-location-dot text-teal-400"></i>
+                    <span id="node-modal-title">地点の編集</span>
+                </h3>
+                <button type="button" onclick="closeNodeModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">地点名（駅・空港・港・スポット名）<span class="text-rose-500">*必須</span></label>
+                    <input type="text" id="node-name-input" placeholder="例：東京駅 / 羽田空港 / 東京スカイツリー"
+                        class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">地点メモ（滞在内容・集合場所・改札など）</label>
+                    <textarea id="node-memo-input" rows="2" placeholder="例：中央改札付近で合流"
+                        class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"></textarea>
+                </div>
+            </div>
+            <div class="bg-slate-50 px-5 py-3 flex items-center justify-end gap-2 border-t border-slate-200">
+                <button type="button" onclick="closeNodeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition">キャンセル</button>
+                <button type="button" onclick="saveNodeEdit()" class="px-5 py-2 text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white rounded-xl shadow-sm transition">保存する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- モーダル2: 移動区間（Leg）編集モーダル（動的フォーム対応） -->
+    <!-- ========================================================= -->
+    <div id="leg-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-route text-teal-400"></i>
+                    <span id="leg-modal-title">移動情報の編集</span>
+                </h3>
+                <button type="button" onclick="closeLegModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+                <!-- 発着日時・運賃 -->
+                <div class="bg-teal-50/70 border border-teal-200/80 rounded-xl p-3.5 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-teal-800 mb-1">
+                                <i class="fa-regular fa-clock mr-1"></i>出発日時
+                            </label>
+                            <div class="flex gap-1.5">
+                                <input type="date" id="leg-dep-date" class="w-3/5 px-2.5 py-2 text-xs sm:text-sm bg-white rounded-lg border border-teal-300 focus:border-teal-600 focus:outline-none text-slate-800">
+                                <input type="time" id="leg-dep-time" class="w-2/5 px-2.5 py-2 text-xs sm:text-sm bg-white rounded-lg border border-teal-300 focus:border-teal-600 focus:outline-none font-semibold text-slate-800">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-teal-800 mb-1">
+                                <i class="fa-solid fa-flag-checkered mr-1"></i>到着日時
+                            </label>
+                            <div class="flex gap-1.5">
+                                <input type="date" id="leg-arr-date" class="w-3/5 px-2.5 py-2 text-xs sm:text-sm bg-white rounded-lg border border-teal-300 focus:border-teal-600 focus:outline-none text-slate-800">
+                                <input type="time" id="leg-arr-time" class="w-2/5 px-2.5 py-2 text-xs sm:text-sm bg-white rounded-lg border border-teal-300 focus:border-teal-600 focus:outline-none font-semibold text-slate-800">
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                            <i class="fa-solid fa-yen-sign mr-1"></i>運賃・料金（円）
+                        </label>
+                        <input type="number" id="leg-cost" min="0" step="10" placeholder="0"
+                            class="w-full sm:w-44 px-3 py-1.5 text-sm bg-white rounded-lg border border-slate-300 focus:border-teal-500 focus:outline-none text-slate-800">
+                    </div>
+                </div>
+
+                <!-- 移動手段カテゴリ選択 -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">移動手段の種類</label>
+                    <div class="grid grid-cols-5 gap-1.5" id="category-selector">
+                        <button type="button" data-cat="rail" onclick="selectLegCategory('rail')" class="cat-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-xs font-bold transition">
+                            <i class="fa-solid fa-train text-base mb-1"></i>
+                            <span>鉄道</span>
+                        </button>
+                        <button type="button" data-cat="air" onclick="selectLegCategory('air')" class="cat-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-xs font-bold transition">
+                            <i class="fa-solid fa-plane text-base mb-1"></i>
+                            <span>航空機</span>
+                        </button>
+                        <button type="button" data-cat="bus" onclick="selectLegCategory('bus')" class="cat-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-xs font-bold transition">
+                            <i class="fa-solid fa-bus text-base mb-1"></i>
+                            <span>バス</span>
+                        </button>
+                        <button type="button" data-cat="ferry" onclick="selectLegCategory('ferry')" class="cat-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-xs font-bold transition">
+                            <i class="fa-solid fa-ship text-base mb-1"></i>
+                            <span>フェリー</span>
+                        </button>
+                        <button type="button" data-cat="other" onclick="selectLegCategory('other')" class="cat-btn flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-xs font-bold transition">
+                            <i class="fa-solid fa-person-walking text-base mb-1"></i>
+                            <span>徒歩・車他</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 動的詳細フィールド（details 12キー準拠） -->
+                <div id="dynamic-details-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <!-- JSで選択カテゴリに応じた入力欄を生成 -->
+                </div>
+            </div>
+
+            <div class="bg-slate-50 px-5 py-3 flex items-center justify-end gap-2 border-t border-slate-200 shrink-0">
+                <button type="button" onclick="closeLegModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition">キャンセル</button>
+                <button type="button" onclick="saveLegEdit()" class="px-5 py-2 text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white rounded-xl shadow-sm transition">保存する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- モーダル3: SNS実況シェアモーダル（Fediverseメイン＋項目設定） -->
+    <!-- ========================================================= -->
+    <div id="share-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-gradient-to-r from-slate-900 to-slate-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-share-nodes text-teal-400"></i>
+                    <span>移動状況をSNSで実況シェア</span>
+                </h3>
+                <button type="button" onclick="closeShareModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+
+                <!-- 2. 投稿に含める項目のON/OFF設定 -->
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-[11px] font-bold text-slate-600">
+                            <i class="fa-solid fa-sliders text-teal-600 mr-1"></i>投稿に含める項目（クリックでON/OFF）
+                        </label>
+                    </div>
+                    <div id="share-fields-toggles" class="flex flex-wrap gap-1.5">
+                        <!-- JSで項目トグルチップを描画 -->
+                    </div>
+                </div>
+
+                <!-- 3. ハッシュタグ管理・ON/OFFトグル -->
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-[11px] font-bold text-slate-600">
+                            <i class="fa-solid fa-hashtag text-teal-600 mr-1"></i>ハッシュタグ（クリックでON/OFF）
+                        </label>
+                    </div>
+                    <div id="hashtag-pills" class="flex flex-wrap gap-1.5">
+                        <!-- JSでハッシュタグチップを描画 -->
+                    </div>
+                    <div class="flex gap-1.5 pt-1">
+                        <input type="text" id="new-hashtag-input" placeholder="新しいタグを追加（例: 青春18きっぷ）"
+                            class="flex-1 px-2.5 py-1.5 text-xs bg-white rounded-lg border border-slate-300 focus:border-teal-500 focus:outline-none"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault();addHashtag();}">
+                        <button type="button" onclick="addHashtag()" class="px-3 py-1.5 text-xs font-bold bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition">
+                            追加
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. 投稿文面プレビュー＆編集 -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-[11px] font-bold text-slate-500">投稿テキスト（自由に編集できます）</label>
+                        <span id="share-char-count" class="text-[11px] text-slate-400 font-mono">0 文字</span>
+                    </div>
+                    <textarea id="share-textarea" rows="5" oninput="updateShareCharCount()"
+                        class="w-full p-3 text-sm rounded-xl border border-slate-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none leading-relaxed"></textarea>
+                </div>
+
+                <!-- 5. Fediverse投稿先サーバー設定 -->
+                <div class="bg-indigo-50/70 p-3.5 rounded-xl border border-indigo-200/80 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+                            <i class="fa-solid fa-server text-indigo-600"></i>Fediverse 投稿先サーバー設定
+                        </span>
+                        <div class="inline-flex rounded-lg bg-white p-0.5 border border-indigo-200 text-[11px] font-bold">
+                            <button type="button" id="fedi-type-mastodon" onclick="setFediType('mastodon')" class="px-2.5 py-1 rounded-md transition">Mastodon</button>
+                            <button type="button" id="fedi-type-misskey" onclick="setFediType('misskey')" class="px-2.5 py-1 rounded-md transition">Misskey</button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs text-slate-500 font-mono">https://</span>
+                        <input type="text" id="fedi-domain-input" placeholder="vandrare.page / roolone.space" oninput="saveFediSettings()"
+                            class="flex-1 px-2.5 py-1.5 text-xs bg-white rounded-lg border border-indigo-300 focus:border-indigo-600 focus:outline-none font-mono">
+                    </div>
+
+                    <!-- クイックプリセット -->
+                    <div class="flex flex-wrap items-center gap-1 text-[11px]">
+                        <span class="text-slate-500 mr-1">候補:</span>
+                        <button type="button" onclick="applyFediPreset('mastodon','vandrare.page')" class="px-2 py-0.5 rounded bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">vandrare.page</button>
+                        <button type="button" onclick="applyFediPreset('mastodon','mstdn.jp')" class="px-2 py-0.5 rounded bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">mstdn.jp</button>
+                        <button type="button" onclick="applyFediPreset('mastodon','fedibird.com')" class="px-2 py-0.5 rounded bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">fedibird.com</button>
+                        <button type="button" onclick="applyFediPreset('misskey','roolone.space')" class="px-2 py-0.5 rounded bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">roolone.space</button>
+                        <button type="button" onclick="applyFediPreset('misskey','misskey.io')" class="px-2 py-0.5 rounded bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">misskey.io</button>
+                        <button type="button" onclick="applyFediPreset('misskey','misskey.design')" class="px-2 py-0.5 rounded bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition">misskey.design</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- アクションボタンエリア（Fediverseメイン、Xはサブ） -->
+            <div class="bg-slate-50 px-4 sm:px-5 py-3.5 border-t border-slate-200 space-y-2 shrink-0">
+                <button type="button" id="btn-post-fedi" onclick="shareToFediverse()"
+                    class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span id="btn-post-fedi-label">Misskey (misskey.io) に投稿する</span>
+                </button>
+
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                    <button type="button" onclick="copyShareText()" class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-lg border border-slate-300 bg-white transition flex items-center gap-1.5">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>文面をコピー</span>
+                    </button>
+
+                    <button type="button" onclick="shareToX()" class="px-3 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 rounded-lg transition flex items-center gap-1.5" title="サブ投稿先：X (旧Twitter)">
+                        <i class="fa-brands fa-x-twitter"></i>
+                        <span>X (Twitter) で投稿</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- モーダル4: 汎用確認ダイアログ -->
+    <!-- ========================================================= -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden">
+            <div class="p-5">
+                <h4 id="confirm-title" class="font-bold text-base text-slate-800 mb-2">確認</h4>
+                <p id="confirm-message" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+            </div>
+            <div class="bg-slate-50 px-5 py-3 flex justify-end gap-2 border-t border-slate-200">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-lg transition">キャンセル</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-1.5 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-lg shadow-sm transition">実行する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- モーダル5: スマホ対応 JSON / CSV 保存・共有モーダル -->
+    <!-- ========================================================= -->
+    <div id="export-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-file-export text-teal-400"></i>
+                    <span id="export-modal-title">データ保存・共有</span>
+                </h3>
+                <button type="button" onclick="closeExportModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1">
+                <p class="text-xs text-slate-600 leading-relaxed bg-teal-50/80 border border-teal-200 rounded-xl p-3">
+                    <i class="fa-solid fa-mobile-screen-button text-teal-600 mr-1"></i>
+                    スマホ・アプリ内ブラウザでは<strong>「共有シートで保存」</strong>からGoogleドライブやFilesアプリへ直接保存できます。うまくいかない場合は<strong>「全文コピー」</strong>してメモ帳等に貼り付けてください。
+                </p>
+                <textarea id="export-preview-textarea" rows="9" readonly
+                    class="w-full p-3 text-xs font-mono bg-slate-50 rounded-xl border border-slate-300 focus:outline-none text-slate-700"></textarea>
+            </div>
+            <div class="bg-slate-50 px-4 py-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 shrink-0">
+                <button type="button" onclick="copyExportText()" class="px-3.5 py-2 text-xs font-bold bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-regular fa-copy"></i>
+                    <span>全文コピー</span>
+                </button>
+                <button type="button" id="export-share-btn" class="px-4 py-2 text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white rounded-xl shadow-sm transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-share-from-square"></i>
+                    <span>共有シートで保存</span>
+                </button>
+                <button type="button" id="export-retry-btn" class="px-3 py-2 text-xs font-semibold bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-xl transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-download"></i>
+                    <span>DL試行</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- モーダル6: スクリーンショット画像プレビュー・保存モーダル -->
+    <!-- ========================================================= -->
+    <div id="screenshot-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="bg-slate-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-camera text-teal-400"></i>
+                    <span>旅程スクリーンショット</span>
+                </h3>
+                <button type="button" onclick="closeScreenshotModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3 overflow-y-auto flex-1 bg-slate-100">
+                <p class="text-xs text-slate-600 bg-white border border-slate-200 rounded-xl p-2.5 text-center">
+                    画像を<strong>長押しして保存</strong>するか、下の<strong>「画像を共有・保存」</strong>ボタンを使ってください。
+                </p>
+                <div class="flex justify-center">
+                    <img id="screenshot-preview-img" alt="旅程スクリーンショット" class="max-w-full h-auto rounded-xl shadow-md border border-slate-300">
+                </div>
+            </div>
+            <div class="bg-slate-50 px-4 py-3 flex items-center justify-end gap-2 border-t border-slate-200 shrink-0">
+                <button type="button" onclick="closeScreenshotModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition">閉じる</button>
+                <button type="button" id="screenshot-share-btn" class="px-4 py-2 text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white rounded-xl shadow-sm transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-share-from-square"></i>
+                    <span>画像を共有・保存</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+        <i class="fa-solid fa-circle-check text-teal-400"></i>
+        <span id="toast-message">保存しました</span>
+    </div>
+</body>
+</html>

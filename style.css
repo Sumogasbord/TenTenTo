@@ -1,0 +1,38 @@
+/* =========================================================
+TabiNode カスタムスタイルシート
+========================================================= */
+
+body {
+font-family: 'Inter', 'Noto Sans JP', sans-serif;
+background-color: #f1f5f9;
+color: #1e293b;
+}
+
+/* スクリーンショット撮影時に操作ボタン等を一時的に隠すクラス */
+.capturing-screenshot .hide-in-shot {
+display: none !important;
+}
+
+.capturing-screenshot {
+padding: 16px !important;
+background-color: #f1f5f9 !important;
+}
+
+/* カスタムスクロールバー */
+::-webkit-scrollbar {
+width: 6px;
+height: 6px;
+}
+
+::-webkit-scrollbar-track {
+background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+background: #cbd5e1;
+border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+background: #94a3b8;
+}
