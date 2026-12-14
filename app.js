@@ -15,6 +15,7 @@ const DETAIL_KEYS = [
     'type',
     'nickname',
     'id',
+    'destination',
     'vehicle',
     'terminal',
     'track',
@@ -40,6 +41,7 @@ const TRANSIT_CATEGORIES = {
             type:          { label: '種別 ※新幹線・種別非表示の場合は入力不要', placeholder: '例：特急 / 快速 / 普通' },
             nickname:      { label: '愛称', placeholder: '例：のぞみ / ソニック' },
             id:            { label: '列車番号・便番号', placeholder: '例：13号 / 1234M' },
+            destination:   { label: '行き先', placeholder: '例：新大阪 / 浅草2番線' },
             vehicle:       { label: '使用車両', placeholder: '例：N700S / 883系' },
             track:         { label: 'のりば', placeholder: '例：4 / 0A' },
             coach:         { label: '号車', placeholder: '例：3' },
@@ -57,6 +59,7 @@ const TRANSIT_CATEGORIES = {
         fields: {
             operator:      { label: '運航会社', placeholder: '例：JAL / スターフライヤー' },
             id:            { label: '便名', placeholder: '例：JL665 / SFJ051' },
+            destination:   { label: '行き先', placeholder: '例：東京・羽田 / 福岡' },
             vehicle:       { label: '使用機材', placeholder: '例：B787-8 / A320neo' },
             terminal:      { label: 'ターミナル', placeholder: '例：1 / 国内線' },
             track:         { label: '搭乗口', placeholder: '例：12 / 3' },
@@ -77,6 +80,7 @@ const TRANSIT_CATEGORIES = {
             type:          { label: '種別 ※任意', placeholder: '例：ノンストップ / 急行' },
             nickname:      { label: '愛称 ※任意', placeholder: '例：とよのくに号' },
             id:            { label: '系統番号', placeholder: '例：3 / D75' },
+            destination:   { label: '行き先', placeholder: '例：西鉄天神高速バスターミナル / 大分新川' },
             vehicle:       { label: '車両番号', placeholder: '例：(ア)0205 / 12345 / 大分 200 あ 12-34' },
             track:         { label: 'のりば', placeholder: '例：3' },
             coach:         { label: '号車 ※増車があった場合', placeholder: '例：1' },
@@ -94,6 +98,7 @@ const TRANSIT_CATEGORIES = {
         fields: {
             operator:      { label: '運行会社', placeholder: '例：商船三井さんふらわあ / 宇和島運輸' },
             vehicle:       { label: '船名', placeholder: '例：さんふらわあ くれない / あかつき丸' },
+            destination:   { label: '行き先', placeholder: '例：大阪南港 / 八幡浜港' },
             terminal:      { label: 'ターミナル', placeholder: '例：さんふらわあFT' },
             'seat-class':  { label: '等級・客室', placeholder: '例：ツーリスト / 2等' },
             'seat-number': { label: '座席・部屋番号', placeholder: '例：612号室' },
@@ -135,6 +140,7 @@ const SHARE_FIELD_DEFS = [
     { key: 'route',     label: '路線' },
     { key: 'typeNick',  label: '種別・愛称' },
     { key: 'id',        label: '列車・便番号' },
+    { key: 'destination', label: '行き先' },
     { key: 'vehicle',   label: '車両・機材・船名' },
     { key: 'time',      label: '発着時刻' },
     { key: 'terminal',  label: 'ターミナル・のりば' },
@@ -149,6 +155,7 @@ let shareFieldSettings = {
     route:     true,
     typeNick:  true,
     id:        true,
+    destination: true,
     vehicle:   true,
     time:      false,
     terminal:  false,
@@ -417,7 +424,8 @@ function renderTimeline() {
             const cat = TRANSIT_CATEGORIES[modeKey] || TRANSIT_CATEGORIES.rail;
             const d = leg.details || {};
 
-            const primaryParts = [d.operator, d.route, d.type, d.nickname, d.id].filter(Boolean);
+            const destStr = d.destination ? (/[行]$/.test(d.destination) ? d.destination : `${d.destination}行`) : '';
+            const primaryParts = [d.operator, d.route, d.type, d.nickname, d.id, destStr].filter(Boolean);
             const primaryTitle = primaryParts.length > 0 ? primaryParts.join(' ') : `${cat.label}で移動`;
 
             const formatShortDate = (dStr) => {
@@ -835,8 +843,12 @@ function generateShareText() {
         if (d.nickname) serviceParts.push(d.nickname);
     }
     if (shareFieldSettings.id && d.id) serviceParts.push(d.id);
+　　if (shareFieldSettings.destination && d.destination) {
+    const destStr = /[行]$/.test(d.destination) ? d.destination : `${d.destination}行`;
+    serviceParts.push(destStr);
+}
 
-    const hasAnyServiceFlag = shareFieldSettings.operator || shareFieldSettings.route || shareFieldSettings.typeNick || shareFieldSettings.id;
+    const hasAnyServiceFlag = shareFieldSettings.operator || shareFieldSettings.route || shareFieldSettings.typeNick || shareFieldSettings.id|| shareFieldSettings.destination;
     const serviceStr = serviceParts.length > 0 ? serviceParts.join(' ') : (hasAnyServiceFlag ? cat.label : '');
     const vehicleStr = (shareFieldSettings.vehicle && d.vehicle) ? `（${d.vehicle}）` : '';
 
