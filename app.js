@@ -44,8 +44,8 @@ const TRANSIT_CATEGORIES = {
             destination:   { label: '行き先', placeholder: '例：新大阪 / 浅草2番線' },
             vehicle:       { label: '使用車両', placeholder: '例：N700S / 883系' },
             track:         { label: 'のりば', placeholder: '例：4 / 0A' },
-            coach:         { label: '号車', placeholder: '例：3' },
             'seat-class':  { label: '座席種別', placeholder: '例：グリーン / 指定席 / 自由席' },
+            coach:         { label: '号車', placeholder: '例：3' },
             'seat-number': { label: '座席・部屋番号', placeholder: '例：8番A席' },
             note:          { label: '備考', placeholder: '例：海側座席・車内販売なし', full: true }
         }
@@ -83,8 +83,8 @@ const TRANSIT_CATEGORIES = {
             destination:   { label: '行き先', placeholder: '例：西鉄天神高速バスターミナル / 大分新川' },
             vehicle:       { label: '車両番号', placeholder: '例：(ア)0205 / 12345 / 大分 200 あ 12-34' },
             track:         { label: 'のりば', placeholder: '例：3' },
-            coach:         { label: '号車 ※増車があった場合', placeholder: '例：1' },
             'seat-class':  { label: '座席種別 ※高速・特急系の場合', placeholder: '例：指定席 / 自由席' },
+            coach:         { label: '号車 ※増車があった場合', placeholder: '例：1' },
             'seat-number': { label: '座席番号', placeholder: '例：4A' },
             note:          { label: '備考', placeholder: '例：USB電源あり', full: true }
         }
@@ -671,7 +671,11 @@ function selectLegCategory(catKey, existingDetails = null) {
     const container = document.getElementById('dynamic-details-container');
     let fieldsHtml = '';
 
-    DETAIL_KEYS.forEach(key => {
+    const fieldOrder = [...DETAIL_KEYS];
+    const coachIndex = fieldOrder.indexOf('coach');
+    fieldOrder.splice(coachIndex, 2, 'seat-class', 'coach');
+
+    fieldOrder.forEach(key => {
         const fieldSpec = catDef.fields[key];
         if (!fieldSpec) return;
 
@@ -835,9 +839,11 @@ function generateShareText() {
     const fromName = fromNode.name || '出発地';
     const toName = toNode.name || '目的地';
 
+    const operatorParts = [];
+    if (shareFieldSettings.operator && d.operator) operatorParts.push(d.operator);
+    if (shareFieldSettings.route && d.route) operatorParts.push(d.route);
+
     const serviceParts = [];
-    if (shareFieldSettings.operator && d.operator) serviceParts.push(d.operator);
-    if (shareFieldSettings.route && d.route) serviceParts.push(d.route);
     if (shareFieldSettings.typeNick) {
         if (d.type) serviceParts.push(d.type);
         if (d.nickname) serviceParts.push(d.nickname);
@@ -848,8 +854,11 @@ function generateShareText() {
     serviceParts.push(destStr);
 }
 
-    const hasAnyServiceFlag = shareFieldSettings.operator || shareFieldSettings.route || shareFieldSettings.typeNick || shareFieldSettings.id|| shareFieldSettings.destination;
-    const serviceStr = serviceParts.length > 0 ? serviceParts.join(' ') : (hasAnyServiceFlag ? cat.label : '');
+    const hasOperatorFlag = shareFieldSettings.operator || shareFieldSettings.route;
+    const hasAnyServiceFlag = shareFieldSettings.typeNick || shareFieldSettings.id || shareFieldSettings.destination;
+    const operatorLine = hasOperatorFlag && operatorParts.length > 0 ? `${operatorParts.join(' / ')}` : '';
+    const serviceLine = hasAnyServiceFlag && serviceParts.length > 0 ? `${serviceParts.join(' ')}` : '';
+    const serviceStr = [operatorLine, serviceLine].filter(Boolean).join('\n');
     const vehicleStr = (shareFieldSettings.vehicle && d.vehicle) ? `（${d.vehicle}）` : '';
 
     const transitInfoText = `${serviceStr}${vehicleStr}`.trim();
@@ -866,7 +875,7 @@ function generateShareText() {
         const depStr = depPart ? `${depPart}発` : '';
         const arrStr = arrPart ? `${arrPart}着` : '';
         if (depStr || arrStr) {
-            timeLine = `\n🕒 ${[depStr, arrStr].filter(Boolean).join(' → ')}`;
+            timeLine = `🕒 ${[depStr, arrStr].filter(Boolean).join(' → ')}`;
         }
     }
 
@@ -890,7 +899,7 @@ function generateShareText() {
 
     const modeEmoji = cat.emoji || '🚃';
     const transitRow = transitInfoText ? `\n${modeEmoji} ${transitInfoText}` : '';
-    const body = `${fromName} ➔ ${toName}${transitRow}${timeLine}${seatLine}${noteLine}`;
+    const body = `${timeLine}${transitRow}\n${fromName} ➔ ${toName}${seatLine}${noteLine}`;
 
     const activeTags = state.hashtags.filter(h => h.active).map(h => h.tag).join(' ');
     const fullText = activeTags ? `${body}\n${activeTags}` : body;
