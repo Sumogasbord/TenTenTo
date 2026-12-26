@@ -875,7 +875,7 @@ function generateShareText() {
         const depStr = depPart ? `${depPart}発` : '';
         const arrStr = arrPart ? `${arrPart}着` : '';
         if (depStr || arrStr) {
-            timeLine = `🕒 ${[depStr, arrStr].filter(Boolean).join(' → ')}`;
+            timeLine = `🕒 ${[depStr, arrStr].filter(Boolean).join(' → ')}\n`;
         }
     }
 
@@ -898,7 +898,7 @@ function generateShareText() {
     const noteLine = (shareFieldSettings.note && d.note) ? `\n📝 ${d.note}` : '';
 
     const modeEmoji = cat.emoji || '🚃';
-    const transitRow = transitInfoText ? `\n${modeEmoji} ${transitInfoText}` : '';
+    const transitRow = transitInfoText ? `${modeEmoji} ${transitInfoText}` : '';
     const body = `${timeLine}${transitRow}\n${fromName} ➔ ${toName}${seatLine}${noteLine}`;
 
     const activeTags = state.hashtags.filter(h => h.active).map(h => h.tag).join(' ');
